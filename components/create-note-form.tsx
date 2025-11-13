@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef } from "react";
-import { createNote, type NotePayload } from "@/lib/actions";
+import { useRef, useState } from "react";
+import { createNote, getTags, type NotePayload } from "@/lib/actions";
 import {
   Card,
   CardContent,
@@ -13,12 +13,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
+import TagMultiSelect from "./tag-multi-select";
+import TagAddButton from "./tag-add-button";
 
 export function CreateNoteForm() {
+  const [selectedValues, setSelectedValues] = useState<number[]>([]);
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
-
+  const { data: tags } = useQuery({
+    queryKey: ["tags"],
+    queryFn: async () => {
+      const tagsFetched = await getTags();
+      return tagsFetched;
+    },
+  });
   const {
     mutate,
     isPending,
@@ -37,6 +46,7 @@ export function CreateNoteForm() {
     const payload: NotePayload = {
       title: formData.get("title") as string,
       content: formData.get("content") as string,
+      idTags: selectedValues,
     };
     mutate(payload);
   };
@@ -81,6 +91,24 @@ export function CreateNoteForm() {
                 ))}
               </div>
             )}
+          </div>
+          <div className="grid w-full gap-1.5">
+            <Label htmlFor="content">Tags</Label>
+            <div className="flex gap-2">
+              <TagMultiSelect
+                tags={
+                  tags?.map((tag) => ({ id: tag.id, name: tag.name })) ?? []
+                }
+                onChange={setSelectedValues}
+                currentTags={selectedValues}
+              />
+              <TagAddButton
+                onCreated={async () => {
+                  const updatedTags = await getTags();
+                  queryClient.setQueryData(["tags"], updatedTags);
+                }}
+              />
+            </div>
           </div>
           <Button type="submit" disabled={isPending}>
             {isPending ? "Creating note..." : "Create Note"}
